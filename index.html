@@ -19,6 +19,9 @@
   .srctag { display: inline-block; font-size: 0.75rem; color: #2e7d6e; background: #e8f3f1; border-radius: 6px; padding: 2px 8px; margin-bottom: 10px; }
   .bar { height: 6px; background: #e3ecea; border-radius: 3px; margin-bottom: 14px; overflow: hidden; }
   .bar > div { height: 100%; background: #2e7d6e; border-radius: 3px; width: 0; transition: width .25s; }
+  .tip { background: #fff8e6; border: 1px solid #f2e2b3; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 0.88rem; line-height: 1.65; color: #6b5a1e; }
+  .tip b { color: #a07800; }
+  .tip .tip-label { font-weight: bold; color: #a07800; display: block; margin-bottom: 4px; }
   .qtext { font-size: 1.03rem; line-height: 1.65; margin-bottom: 16px; }
   .choice { display: block; width: 100%; text-align: left; padding: 13px 14px; margin-bottom: 9px; font-size: 0.98rem; background: #f6f9f8; border: 1.5px solid #dde5e3; border-radius: 10px; cursor: pointer; line-height: 1.45; }
   .choice:active { background: #e2efec; }
@@ -41,6 +44,7 @@
     <h1>이서연의 수량 표현 오답 클리닉 🌱</h1>
     <p class="sub">문법훈련 오답노트(7/10~7/18) 변형문제 · 총 92문항<br>
     셀 수 있는/없는 명사 · many/much · a few/a little · 단위 명사<br>
+    💡 문제마다 위에 <b>개념 설명 카드</b>가 있으니 먼저 읽고 풀면 어렵지 않아요!<br>
     이름을 입력하고 시작하세요!</p>
     <input type="text" id="name-input" placeholder="이름" maxlength="20" autocomplete="off">
     <button class="btn" id="start-btn" disabled>시작하기</button>
@@ -51,6 +55,7 @@
     <div class="progress"><span id="prog-num"></span><span id="prog-pct"></span></div>
     <div class="bar"><div id="bar-fill"></div></div>
     <span class="srctag" id="srctag"></span>
+    <div class="tip" id="tipbox"></div>
     <div class="qtext" id="qtext"></div>
     <div id="choices"></div>
   </div>
@@ -103,6 +108,55 @@ async function engfitSubmitWithStatus(r) {
 }
 
 /* ══════ 문제 데이터 (46문항 × 유사문제 2 = 92문항) ══════ */
+/* ══════ 문제 위에 보여줄 기초 개념 설명 (유형별) ══════ */
+var TIPS = {
+"연습A 1번 변형": "피자·케이크·치즈 같은 음식은 통째로는 못 세요. 그래서 <b>slice(얇은 조각), piece(조각)</b> 같은 단위로 세요!<br>두 조각이면 단위에만 -s를 붙여요 → two slice<b>s</b> of pizza. 피자 자체에는 절대 -s를 붙이지 않아요!",
+"연습A 5번 변형": "빵 한 덩어리는 <b>a loaf of bread</b>예요.<br>loaf처럼 f로 끝나는 단어는 복수형이 특별해요: <b>loaf → loaves</b> (f가 ves로 변신!). knife→knives, leaf→leaves도 같은 친구들이에요.",
+"연습A 6번 변형": "'약간, 조금'을 말할 때는 두 가지가 있어요.<br>셀 수 있는 명사(사과, 달걀) → <b>a few</b> / 셀 수 없는 명사(물, 설탕, 소금) → <b>a little</b><br>설탕(sugar)은 가루라서 하나, 둘 셀 수 없죠? 그러니 a little!",
+"연습A 8번 변형": "달걀, 오렌지, 양파처럼 하나, 둘 셀 수 있는 것들 앞에서 '몇 개의'는 <b>a few</b>를 써요.<br>a few 뒤에는 항상 <b>복수형</b>(eggs, oranges)이 와요. a little은 물이나 설탕처럼 못 세는 것 전용!",
+"연습A 9번 변형": "'많은'도 두 가지예요!<br>셀 수 있는 명사 → <b>many</b> (many books, many posters) / 셀 수 없는 명사 → <b>much</b> (much water, much money)<br>뒤의 명사가 -s 붙은 복수형이면 many를 고르면 돼요.",
+"연습A 11번 변형": "가위(scissors), 장갑(gloves), 바지(pants)는 <b>두 부분이 한 세트</b>인 물건이에요.<br>그래서 항상 <b>복수형(-s)</b>으로 쓰고, 하나를 셀 때는 <b>a pair of</b>(한 쌍의)를 붙여요 → a pair of scissor<b>s</b>. -s를 빼먹으면 안 돼요!",
+"연습A 12번 변형": "종이(paper)는 셀 수 없는 명사라서 <b>sheet(장)</b>로 세요.<br>규칙: 숫자 + 단위<b>-s</b> + of + 명사(그대로!) → ten sheet<b>s</b> of paper.<br>-s는 단위(sheet)에만! paper에 붙이면 틀려요.",
+"연습A 13번 변형": "케이크는 <b>piece(조각)</b>로 세요.<br>두 조각 = two <b>pieces</b> of cake. 숫자가 2 이상이면 piece에 -s를 붙이고, cake는 언제나 그대로 둡니다!",
+"연습A 15번 변형": "물·주스 같은 차가운 음료는 <b>glass(유리잔)</b>로 세요.<br>glass의 복수형은 glass<b>es</b>(-es를 붙여요!). 두 잔 = two glasse<b>s</b> of juice. 음료 이름에는 -s를 붙이지 않아요.",
+"연습A 16번 변형": "밥(rice)이나 수프(soup)는 <b>bowl(그릇)</b>로 세요.<br>밥 세 그릇 = three <b>bowls</b> of rice. 그릇 수만큼 bowl에 -s를 붙이고, rice는 그대로!",
+"연습A 17번 변형": "'많은 책, 많은 영화'처럼 셀 수 있는 것이 많을 때는 <b>many + 복수명사</b>!<br>many book(X) → many book<b>s</b>(O). many 뒤에는 꼭 -s가 붙은 복수형이 와야 해요.",
+"연습A 18번 변형": "커피·차 같은 따뜻한 음료는 <b>cup(컵)</b>으로 세요.<br>세 잔 = three <b>cups</b> of coffee. 차가운 음료는 glass, 따뜻한 음료는 cup — 이렇게 기억하면 쉬워요!",
+"연습A 19번 변형": "바지(pants)는 다리가 두 개라서 항상 복수형이에요!<br>한 벌을 셀 때는 <b>a pair of pants</b>. jeans(청바지), shorts(반바지)도 똑같이 a pair of를 써요.",
+"연습A 20번 변형": "여러 개를 한 문장에서 셀 때도 규칙은 똑같아요!<br>우유 세 잔 = three glasse<b>s</b> of milk (단위만 복수) / 약간의 쿠키 = some cookie<b>s</b> (쿠키는 셀 수 있으니 복수형).<br>하나씩 차근차근 단위를 확인하세요.",
+"연습B 6번 변형": "개수나 양을 물어볼 때:<br>셀 수 있는 것 → <b>How many</b> + 복수명사 (How many books?) / 셀 수 없는 것 → <b>How much</b> (How much money?)<br>돈(money)과 물(water)은 셀 수 없는 명사예요!",
+"연습B 8번 변형": "사과, 딸기, 토마토는 하나, 둘 셀 수 있죠?<br>그래서 '많은'은 <b>many</b>를 써요 → many apple<b>s</b>. much는 못 세는 것(물, 시간, 돈) 전용이에요!",
+"연습B 9번 변형": "day(하루), week(주), time(횟수/번)은 셀 수 있는 명사예요!<br>'며칠, 몇 주, 몇 번'은 <b>a few</b> + 복수형 → a few day<b>s</b>, a few time<b>s</b>.",
+"연습B 10번 변형": "<b>few</b>와 <b>a few</b>는 느낌이 달라요!<br><b>a few</b> = 조금 있다(긍정) / <b>few</b> = 거의 없다(부정)<br>'외롭다, 못 산다'처럼 부정적인 상황이면 few! 단, 둘 다 셀 수 있는 명사에만 써요.",
+"연습B 12번 변형": "틀린 곳 찾기 문제예요! 먼저 명사가 셀 수 있는지 확인하세요.<br>달걀(eggs)·사과(apples)는 셀 수 있으니 a little(X) → <b>a few</b>(O)로 고쳐야 해요. a little은 물·설탕처럼 못 세는 것 전용!",
+"연습B 13번 변형": "time(시간)과 money(돈)는 셀 수 없는 명사예요!<br>'거의 없다'고 할 때 셀 수 없는 명사에는 <b>little</b>을 써요. few time(X) → <b>little</b> time(O). few는 셀 수 있는 것 전용!",
+"연습B 14번 변형": "초콜릿·비누는 <b>bar(막대, 덩어리)</b>로 세요.<br>a bar of chocolate, two bars of soap처럼 <b>단위에만 -s</b>를 붙이고, 뒤의 명사(chocolate, soap)는 항상 그대로 둡니다!",
+"연습B 15번 변형": "영어(English), 일본어(Japanese) 같은 언어는 셀 수 없는 명사예요!<br>'조금밖에 못한다'는 <b>little</b> English. 물(water)도 마찬가지 → little water. few는 여기 쓸 수 없어요!",
+"연습B 16번 변형": "음료 한 잔 공식: <b>a + glass/cup + of + 음료</b><br>우유 한 잔 = a glass of milk. 관사 a를 빼먹지 말고, 순서(a→단위→of→음료)도 지켜주세요!",
+"연습B 17번 변형": "안경(glasses), 선글라스(sunglasses), 운동화(sneakers)는 두 부분이 한 세트!<br>항상 복수형으로 쓰고, 하나 셀 때는 <b>a pair of</b> → a pair of glasse<b>s</b>.",
+"연습B 18번 변형": "셀 수 없는 것(종이)은 단위로, 셀 수 있는 것(펜, 연필)은 그냥 a/an으로 세요!<br>종이 두 장 = two piece<b>s</b> of paper / 펜 하나 = a pen. 명사마다 셀 수 있는지 먼저 판단하는 게 핵심이에요.",
+"연습B 19번 변형": "피자·치즈·빵을 '조금' 먹었다고 할 때는 <b>a little</b>!<br>이 음식들은 셀 수 없는 명사라서 a few를 쓰면 안 돼요. a little pizza = 피자 조금.",
+"서술형 1번 변형": "그림 속 물건을 영어로 세는 연습이에요!<br>음료 한 잔 = a glass of ~ / 케이크 조각 = piece of ~ / 빵 덩이 = loaf of ~ (복수는 loa<b>ves</b>!)<br>숫자가 2 이상이면 단위에만 -s를 붙이는 것, 잊지 마세요.",
+"서술형 2번 변형": "따뜻한 커피·차는 <b>cup</b>, 빵 덩어리는 <b>loaf</b>, 케이크 조각은 <b>piece</b>!<br>하나면 a cup of coffee, 두 개면 two cup<b>s</b> of coffee — 단위만 변해요.",
+"서술형 3번 변형": "미술 준비물 세기!<br>가위는 항상 복수형 → <b>a pair of scissors</b> / 풀(딱풀)은 막대 모양 → <b>a stick of glue</b> / 종이는 → <b>a sheet(piece) of paper</b>.",
+"서술형 4번 변형": "병에 든 것은 <b>bottle</b>(a bottle of milk), 그릇에 담긴 것은 <b>bowl</b>(a bowl of cereal)!<br>물건이 어디에 담겨 있는지 생각하면 단위를 고르기 쉬워요.",
+"서술형 5번 변형": "옷·신발 쇼핑 표현!<br>바지 한 벌 = a pair of pants / 신발 두 켤레 = two <b>pairs</b> of shoes.<br>두 켤레 이상이면 pair에 -s를 붙여요. pants, shoes, socks는 항상 복수형!",
+"서술형 6번 변형": "homework(숙제), time(시간)은 셀 수 없는 명사예요!<br>'많은'은 <b>much</b> 또는 <b>a lot of</b>를 써요. many homework(X)!<br>a lot of는 셀 수 있든 없든 다 쓸 수 있는 만능 표현이에요.",
+"서술형 7번 변형": "꿀·설탕처럼 숟가락으로 뜨는 것은 <b>spoonful(한 숟갈)</b>로 세요!<br>두 스푼 = two spoonful<b>s</b> of honey. 시리얼 한 그릇 = a bowl of cereal.",
+"서술형 8번 변형": "샌드위치 재료 세기!<br>빵 한 덩이 = a <b>loaf</b> of bread (복수는 loaves!) / 치즈·햄처럼 얇게 썬 것은 <b>slice</b> → two slice<b>s</b> of cheese.",
+"서술형 9번 변형": "information(정보), advice(조언)처럼 눈에 안 보이는 것은 <b>a piece of</b>로 세요!<br>그리고 snow(눈), rain(비)은 셀 수 없으니 '많은'은 many가 아니라 <b>much</b>(또는 a lot of)!",
+"서술형 10번 변형": "단위 짝꿍 총정리!<br>음료(우유, 소다) → glass/cup / 케이크 → piece / 피자 → slice<br>그리고 'a + 복수형'은 불가능(a glasses X), 단위 뒤 명사에 -s 금지(pizzas X)!",
+"서술형 11번 변형": "양말(socks)·안경(eyeglasses)은 두 짝 한 세트 → <b>a pair of</b>!<br>piece는 케이크 조각, sheet는 종이처럼 얇은 것에만 써요. 물건의 모양을 떠올리며 단위를 고르세요.",
+"서술형 12번 변형": "틀린 곳 찾기 꿀팁: <b>of 뒤의 명사에 -s가 붙어 있으면 의심하세요!</b><br>two cups of coffees(X) → coffee(O). 복수는 이미 cups가 표현했으니 coffee는 그대로!",
+"서술형 13번 변형": "advice(조언)는 눈에 보이지 않아서 자르거나(slice) 만질 수 없어요!<br>조언 한 마디 = <b>a piece of advice</b>. information(정보)도 a piece of information!",
+"서술형 14번 변형": "숫자가 2 이상이면 단위는 꼭 복수형!<br>two sheet of paper(X) → two sheet<b>s</b> of paper(O). 숫자를 보자마자 단위의 -s부터 확인하는 습관을 들이세요!",
+"서술형 15번 변형": "단어 배열 문제는 공식 순서만 기억하면 끝!<br><b>a + 단위(bar) + of + 명사(soap)</b> → a bar of soap. 비누와 초콜릿은 bar로 세는 짝꿍이에요.",
+"서술형 16번 변형": "'두 켤레'는 <b>two pairs of socks</b>!<br>pair류는 특별해요 — 단위(pair<b>s</b>)도 복수, 명사(sock<b>s</b>)도 항상 복수. -s가 두 번 붙는 유일한 경우예요!",
+"서술형 17번 변형": "주문하기 표현!<br>병에 든 음료 = a <b>bottle</b> of ~ / 피자 조각 = <b>slice</b> of ~<br>두 조각이면 two slice<b>s</b> of pizza — 단위에만 -s!",
+"서술형 18번 변형": "문맥에 맞는 단위 고르기!<br>기름·꿀은 spoonful(숟갈), 햄·피자는 slice(얇은 조각), 샴페인·물은 bottle(병).<br>앞에 숫자가 2 이상이면 복수형(spoonful<b>s</b>)을 골라야 해요!",
+"서술형 19번 변형": "단위 고르기 마무리 연습!<br>조언(advice) → piece / 물(water) → glass (두 잔이면 glass<b>es</b>!) / 종이(paper) → sheet.<br>숫자와 단위의 복수형까지 꼼꼼히 확인하세요.",
+"서술형 20번 변형": "부정문에서 '많은 시간/돈이 없다'는 <b>much</b>를 써요!<br>time, money는 셀 수 없는 명사 → not ~ much time. 그리고 didn't/doesn't 뒤에는 항상 <b>동사원형</b>(have)이 온다는 것도 체크!"
+};
 var QUESTIONS = [
 /* ── 연습 A 1번 변형: 단위 명사의 복수형 (slice/piece) ── */
 { src:"연습A 1번 변형", q:"주어진 말을 알맞은 복수형태로 바꾼 것을 고르세요.<br><b>a slice of cheese → two ______</b>",
@@ -524,6 +578,7 @@ function showQuestion() {
   document.getElementById("prog-pct").textContent = Math.round(current / ALL.length * 100) + "%";
   document.getElementById("bar-fill").style.width = (current / ALL.length * 100) + "%";
   document.getElementById("srctag").textContent = q.src;
+  document.getElementById("tipbox").innerHTML = '<span class="tip-label">💡 개념 먼저 읽어보기</span>' + (TIPS[q.src] || "");
   document.getElementById("qtext").innerHTML = "Q" + (current + 1) + ". " + q.q;
   var box = document.getElementById("choices");
   box.innerHTML = "";
