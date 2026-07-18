@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>이서연의 수량 표현 오답 클리닉 — 영핏 지나티처</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #f0f4f4; color: #2d3436; min-height: 100vh; display: flex; justify-content: center; padding: 20px 14px; }
+  .wrap { width: 100%; max-width: 560px; }
+  .card { background: #fff; border-radius: 16px; padding: 26px 22px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 14px; }
+  h1 { font-size: 1.25rem; color: #2e7d6e; margin-bottom: 6px; }
+  .sub { font-size: 0.88rem; color: #778; margin-bottom: 18px; line-height: 1.5; }
+  input[type=text] { width: 100%; padding: 13px; font-size: 1.05rem; border: 1.5px solid #cdd; border-radius: 10px; }
+  .btn { display: block; width: 100%; margin-top: 14px; padding: 14px; font-size: 1.05rem; font-weight: bold; color: #fff; background: #2e7d6e; border: none; border-radius: 10px; cursor: pointer; }
+  .btn:disabled { background: #b8c4c2; cursor: default; }
+  .progress { font-size: 0.85rem; color: #789; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .srctag { display: inline-block; font-size: 0.75rem; color: #2e7d6e; background: #e8f3f1; border-radius: 6px; padding: 2px 8px; margin-bottom: 10px; }
+  .bar { height: 6px; background: #e3ecea; border-radius: 3px; margin-bottom: 14px; overflow: hidden; }
+  .bar > div { height: 100%; background: #2e7d6e; border-radius: 3px; width: 0; transition: width .25s; }
+  .qtext { font-size: 1.03rem; line-height: 1.65; margin-bottom: 16px; }
+  .choice { display: block; width: 100%; text-align: left; padding: 13px 14px; margin-bottom: 9px; font-size: 0.98rem; background: #f6f9f8; border: 1.5px solid #dde5e3; border-radius: 10px; cursor: pointer; line-height: 1.45; }
+  .choice:active { background: #e2efec; }
+  .num { color: #2e7d6e; font-weight: bold; margin-right: 6px; }
+  .score-big { font-size: 2rem; font-weight: bold; color: #2e7d6e; text-align: center; margin: 10px 0; }
+  #submit-status { text-align: center; font-size: 0.92rem; margin: 12px 0; min-height: 1.2em; }
+  .exp { background: #f6f9f8; border-left: 4px solid #2e7d6e; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; font-size: 0.9rem; line-height: 1.6; }
+  .exp.wrong { border-left-color: #c0392b; }
+  .exp b { color: #2e7d6e; }
+  .exp.wrong .exp-head b { color: #c0392b; }
+  .footer { text-align: center; font-size: 0.8rem; color: #9ab; margin: 8px 0 20px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 시작 화면 -->
+  <div class="card" id="start-card">
+    <h1>이서연의 수량 표현 오답 클리닉 🌱</h1>
+    <p class="sub">문법훈련 오답노트(7/10~7/18) 변형문제 · 총 92문항<br>
+    셀 수 있는/없는 명사 · many/much · a few/a little · 단위 명사<br>
+    이름을 입력하고 시작하세요!</p>
+    <input type="text" id="name-input" placeholder="이름" maxlength="20" autocomplete="off">
+    <button class="btn" id="start-btn" disabled>시작하기</button>
+  </div>
+
+  <!-- 문제 화면 -->
+  <div class="card hidden" id="quiz-card">
+    <div class="progress"><span id="prog-num"></span><span id="prog-pct"></span></div>
+    <div class="bar"><div id="bar-fill"></div></div>
+    <span class="srctag" id="srctag"></span>
+    <div class="qtext" id="qtext"></div>
+    <div id="choices"></div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div class="card hidden" id="result-card">
+    <h1>수고했어요, 서연아! 🎉</h1>
+    <div class="score-big" id="score-line"></div>
+    <p class="sub" id="wrong-line" style="text-align:center"></p>
+    <div id="submit-status"></div>
+    <button class="btn" id="kakao-btn">지나티처에게 보낼 결과 복사 (카톡용)</button>
+    <div style="margin-top:20px">
+      <p class="sub" style="margin-bottom:10px">📝 전체 해설 — 틀린 문제 위주로 꼭 읽어보세요!</p>
+      <div id="explanations"></div>
+    </div>
+  </div>
+
+  <div class="footer">영핏 지나티처 · 상위권 도전!! 이서연 화이팅 💪</div>
+</div>
+
+<script>
+"use strict";
+
+/* ══════ 결과 자동 전송 (영핏 공통) ══════ */
+var ENGFIT_SUBMIT_URL = "https://script.google.com/macros/s/AKfycbz5IC3cEtaBGW10qZhrjwtjdtGugmcmYb4ZTHS4k-1LOqTRYzW-LfoAPyFB_ShjAqNp/exec";
+
+async function engfitSubmit(r) {
+  var body = JSON.stringify(r);
+  try {
+    var res = await fetch(ENGFIT_SUBMIT_URL, { method: "POST", body: body });
+    var j = await res.json();
+    return j.ok === true;
+  } catch (e) {
+    try {
+      await fetch(ENGFIT_SUBMIT_URL, { method: "POST", mode: "no-cors", body: body });
+      return true;
+    } catch (e2) { return false; }
+  }
+}
+
+var _engfitSent = false;
+async function engfitSubmitWithStatus(r) {
+  if (_engfitSent) return; _engfitSent = true;
+  var el = document.getElementById("submit-status");
+  el.textContent = "결과 전송 중...";
+  el.style.color = "#888";
+  var ok = await engfitSubmit(r);
+  if (ok) { el.textContent = "✓ 결과가 지나티처에게 자동 전송되었어요"; el.style.color = "#2e7d6e"; }
+  else { el.textContent = "전송이 안 됐어요 — 아래 버튼으로 복사해서 카톡으로 보내주세요!"; el.style.color = "#c0392b"; }
+}
+
+/* ══════ 문제 데이터 (46문항 × 유사문제 2 = 92문항) ══════ */
+var QUESTIONS = [
+/* ── 연습 A 1번 변형: 단위 명사의 복수형 (slice/piece) ── */
+{ src:"연습A 1번 변형", q:"주어진 말을 알맞은 복수형태로 바꾼 것을 고르세요.<br><b>a slice of cheese → two ______</b>",
+  choices:["slices of cheese","slice of cheeses","slices of cheeses","slice of cheese"], answer:"slices of cheese",
+  exp:"단위 명사를 복수로 만들 때는 <b>단위(slice)만 복수</b>로 바꿔요! 치즈(cheese)는 셀 수 없는 명사라서 그대로 두고, two <b>slices</b> of cheese가 됩니다. 뒤의 명사에 -s를 붙이면 안 돼요." },
+{ src:"연습A 1번 변형", q:"주어진 말을 알맞은 복수형태로 바꾼 것을 고르세요.<br><b>a piece of pizza → three ______</b>",
+  choices:["pieces of pizza","piece of pizzas","pieces of pizzas","piece of pizza"], answer:"pieces of pizza",
+  exp:"피자 세 조각은 three <b>pieces</b> of pizza! 숫자가 2 이상이면 단위 명사(piece)에 -s를 붙이고, pizza는 셀 수 없는 명사이므로 절대 -s를 붙이지 않아요." },
+
+/* ── 연습 A 5번 변형: loaf → loaves ── */
+{ src:"연습A 5번 변형", q:"주어진 말을 알맞은 복수형태로 바꾼 것을 고르세요.<br><b>a loaf of bread → three ______</b>",
+  choices:["loaves of bread","loafs of bread","loaves of breads","loafs of breads"], answer:"loaves of bread",
+  exp:"loaf(덩어리)는 f로 끝나는 명사라서 복수형이 <b>loaves</b>가 돼요 (f → ves)! knife→knives, leaf→leaves와 같은 규칙이에요. bread는 셀 수 없으니 그대로 둡니다." },
+{ src:"연습A 5번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>엄마는 오늘 아침에 빵 두 덩이를 구우셨다.</b>",
+  choices:["Mom baked two loaves of bread this morning.","Mom baked two loafs of bread this morning.","Mom baked two loaf of breads this morning.","Mom baked two loaves of breads this morning."], answer:"Mom baked two loaves of bread this morning.",
+  exp:"빵 두 덩이 = two <b>loaves</b> of bread예요. loaf의 복수는 loafs가 아니라 <b>loaves</b>(f→ves)라는 것, 그리고 bread에는 -s를 붙이지 않는다는 것 두 가지를 꼭 기억하세요!" },
+
+/* ── 연습 A 6번 변형: a little + 셀 수 없는 명사 ── */
+{ src:"연습A 6번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>This soup needs ______ salt.</b>",
+  choices:["a little","a few","many","few"], answer:"a little",
+  exp:"salt(소금)는 셀 수 없는 명사예요. '약간의'라는 뜻으로 셀 수 없는 명사 앞에는 <b>a little</b>을 써요. a few는 셀 수 있는 명사(a few eggs)에만 쓴답니다!" },
+{ src:"연습A 6번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>Can I have ______ water, please?</b>",
+  choices:["a little","a few","few","two"], answer:"a little",
+  exp:"water(물)는 셀 수 없는 명사이므로 '조금'은 <b>a little</b> water! 셀 수 없는 명사는 a few나 숫자(two)와 함께 쓸 수 없어요." },
+
+/* ── 연습 A 8번 변형: a few + 셀 수 있는 명사 ── */
+{ src:"연습A 8번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>There are ______ oranges in the basket.</b>",
+  choices:["a few","a little","much","little"], answer:"a few",
+  exp:"oranges는 셀 수 있는 명사의 복수형이죠? '몇 개의'는 <b>a few</b> + 복수명사로 표현해요. a little은 셀 수 없는 명사 전용이니 헷갈리지 마세요!" },
+{ src:"연습A 8번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>I bought ______ onions at the market.</b>",
+  choices:["a few","a little","much","little"], answer:"a few",
+  exp:"onion(양파)은 하나, 둘 셀 수 있으니 <b>a few</b> onions가 정답! 정리하면 — 셀 수 있으면 a few, 셀 수 없으면 a little이에요." },
+
+/* ── 연습 A 9번 변형: many + 셀 수 있는 복수명사 ── */
+{ src:"연습A 9번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>My sister has ______ hairpins.</b>",
+  choices:["many","much","a little","little"], answer:"many",
+  exp:"hairpins(머리핀)는 셀 수 있는 명사! '많은'은 셀 수 있는 명사 앞에서 <b>many</b>를 써요. much는 water, money처럼 셀 수 없는 명사 앞에서만 씁니다." },
+{ src:"연습A 9번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>There are ______ students in the classroom.</b>",
+  choices:["many","much","a little","little"], answer:"many",
+  exp:"students는 셀 수 있는 명사의 복수형이니 <b>many</b> students가 맞아요. There <b>are</b>(복수 동사)가 힌트가 되기도 해요 — 복수명사가 온다는 뜻이니까 many!" },
+
+/* ── 연습 A 11번 변형: a pair of + 항상 복수 명사 ── */
+{ src:"연습A 11번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>I bought a pair of ______ to cut paper.</b>",
+  choices:["scissors","scissor","scissores","a scissors"], answer:"scissors",
+  exp:"가위는 날이 두 개라서 항상 복수형 <b>scissors</b>로 써요! a pair of 뒤에도 반드시 복수형이 옵니다. a pair of scissor(X) → a pair of <b>scissors</b>(O)." },
+{ src:"연습A 11번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>He needs a pair of ______ for the cold winter.</b>",
+  choices:["gloves","glove","glovies","a glove"], answer:"gloves",
+  exp:"장갑은 두 짝이 한 세트! 그래서 a pair of <b>gloves</b>처럼 항상 복수형으로 써요. scissors(가위), pants(바지), shoes(신발)도 마찬가지랍니다." },
+
+/* ── 연습 A 12번 변형: sheets of paper (불가산 명사엔 -s 금지) ── */
+{ src:"연습A 12번 변형", q:"어법상 옳은 것을 고르세요.<br><b>I need five ______.</b>",
+  choices:["sheets of paper","sheets of papers","sheet of papers","sheet of paper"], answer:"sheets of paper",
+  exp:"종이 다섯 장 = five <b>sheets</b> of <b>paper</b>. 숫자가 2 이상이니 단위(sheet)는 복수로, paper는 셀 수 없는 명사라 -s를 붙이면 안 돼요. papers라고 쓰지 않도록 조심!" },
+{ src:"연습A 12번 변형", q:"어법상 옳은 것을 고르세요.<br><b>She printed twenty ______.</b>",
+  choices:["sheets of paper","sheets of papers","sheet of papers","sheet of paper"], answer:"sheets of paper",
+  exp:"20장이라도 규칙은 똑같아요 — 단위만 복수(sheet<b>s</b>), paper는 그대로! '숫자 + 단위s + of + 셀 수 없는 명사' 공식을 외워두세요." },
+
+/* ── 연습 A 13번 변형: two pieces of cake ── */
+{ src:"연습A 13번 변형", q:"어법상 옳은 것을 고르세요.<br><b>I ate three ______.</b>",
+  choices:["pieces of cake","piece of cakes","pieces of cakes","piece of cake"], answer:"pieces of cake",
+  exp:"케이크 세 조각 = three <b>pieces</b> of cake! 저번에 two piece of cakes로 썼던 것 기억나죠? -s는 단위 명사(piece)에 붙이고, cake에는 붙이지 않아요." },
+{ src:"연습A 13번 변형", q:"어법상 옳은 것을 고르세요.<br><b>We shared four ______.</b>",
+  choices:["pieces of cheesecake","piece of cheesecakes","pieces of cheesecakes","piece of cheesecake"], answer:"pieces of cheesecake",
+  exp:"치즈케이크 네 조각 = four <b>pieces</b> of cheesecake. 아무리 조각이 많아져도 케이크 자체에는 -s를 붙이지 않는다는 것! 단위에만 -s를 붙여요." },
+
+/* ── 연습 A 15번 변형: two glasses of water ── */
+{ src:"연습A 15번 변형", q:"어법상 옳은 것을 고르세요.<br><b>I drank two ______.</b>",
+  choices:["glasses of juice","glass of juices","glasses of juices","glass of juice"], answer:"glasses of juice",
+  exp:"주스 두 잔 = two <b>glasses</b> of juice. 잔(glass)이 두 개니까 glasses로, 주스는 셀 수 없으니 그대로! glass의 복수는 glass<b>es</b>인 것도 체크하세요 (-s가 아니라 -es)." },
+{ src:"연습A 15번 변형", q:"어법상 옳은 것을 고르세요.<br><b>She ordered three ______.</b>",
+  choices:["glasses of sparkling water","glass of sparkling waters","glasses of sparkling waters","glass of sparkling water"], answer:"glasses of sparkling water",
+  exp:"탄산수 세 잔 = three <b>glasses</b> of sparkling water. 오답노트의 two glass of sparkling waters와 비교해 보세요 — 틀린 곳이 두 군데였죠? 단위는 복수로(glasses), 음료에는 -s 금지!" }
+];
+var QUESTIONS2 = [
+/* ── 연습 A 16번 변형: 밥 그릇 수 표현 ── */
+{ src:"연습A 16번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그는 밥 두 그릇을 먹었다.</b>",
+  choices:["He ate two bowls of rice.","He ate two bowl of rice.","He ate two bowls of rices.","He ate two rices."], answer:"He ate two bowls of rice.",
+  exp:"밥은 셀 수 없는 명사라서 그릇(bowl)으로 세요! 두 그릇이니 two <b>bowls</b> of rice. rice에 -s를 붙이거나 bowl을 단수로 두면 틀려요." },
+{ src:"연습A 16번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 수프 세 그릇을 먹었다.</b>",
+  choices:["I ate three bowls of soup.","I ate three bowl of soups.","I ate three bowls of soups.","I ate three soups."], answer:"I ate three bowls of soup.",
+  exp:"수프도 셀 수 없는 명사! 세 그릇 = three <b>bowls</b> of soup이에요. '숫자 + bowls + of + 셀 수 없는 명사' 공식 그대로예요." },
+
+/* ── 연습 A 17번 변형: many + 복수명사 (문장 완성) ── */
+{ src:"연습A 17번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 방학 동안에 많은 영화를 볼 것이다.</b>",
+  choices:["I will watch many movies during the vacation.","I will watch much movies during the vacation.","I will watch many movie during the vacation.","I will watch much movie during the vacation."], answer:"I will watch many movies during the vacation.",
+  exp:"movie는 셀 수 있는 명사니까 '많은'은 <b>many</b>, 그리고 뒤에는 반드시 <b>복수형(movies)</b>이 와요. many + 단수명사는 안 된다는 점도 기억!" },
+{ src:"연습A 17번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그녀는 많은 친구가 있다.</b>",
+  choices:["She has many friends.","She has much friends.","She has many friend.","She has much friend."], answer:"She has many friends.",
+  exp:"friend(친구)는 셀 수 있으니 many + friend<b>s</b>! much는 money, time, water처럼 셀 수 없는 명사 앞에서만 써요." },
+
+/* ── 연습 A 18번 변형: 커피 잔 수 표현 ── */
+{ src:"연습A 18번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 오늘 차 두 잔을 마셨다.</b>",
+  choices:["Today I drank two cups of tea.","Today I drank two cup of teas.","Today I drank two cups of teas.","Today I drank two teas cup."], answer:"Today I drank two cups of tea.",
+  exp:"따뜻한 음료는 cup으로 세요! 두 잔 = two <b>cups</b> of tea. cup에만 -s를 붙이고 tea는 그대로 둡니다." },
+{ src:"연습A 18번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그는 커피 네 잔을 마셨다.</b>",
+  choices:["He drank four cups of coffee.","He drank four cup of coffee.","He drank four cups of coffees.","He drank four coffees of cup."], answer:"He drank four cups of coffee.",
+  exp:"커피 네 잔 = four <b>cups</b> of coffee! 잔이 몇 개든 coffee에는 절대 -s를 붙이지 않아요. 단위(cup)만 복수형이 됩니다." },
+
+/* ── 연습 A 19번 변형: a pair of pants류 ── */
+{ src:"연습A 19번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 청바지 한 벌이 필요하다.</b>",
+  choices:["I need a pair of jeans.","I need a pair of jean.","I need a jeans of pair.","I need a pairs of jeans."], answer:"I need a pair of jeans.",
+  exp:"청바지는 다리가 두 개라서 항상 복수형 jeans! 한 벌은 <b>a pair of jeans</b>로 표현해요. pair는 하나(한 벌)니까 단수로 씁니다." },
+{ src:"연습A 19번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그는 반바지 한 벌을 샀다.</b>",
+  choices:["He bought a pair of shorts.","He bought a pair of short.","He bought a shorts of pair.","He bought pair a of shorts."], answer:"He bought a pair of shorts.",
+  exp:"반바지(shorts)도 pants, jeans처럼 항상 복수형으로 쓰는 옷이에요. 한 벌 = <b>a pair of shorts</b>!" },
+
+/* ── 연습 A 20번 변형: 우유 잔 + 약간의 쿠키 ── */
+{ src:"연습A 20번 변형", q:"어법상 옳은 것을 고르세요.<br><b>There are ______ and some bread on the table.</b> (물 두 잔)",
+  choices:["two glasses of water","two glass of water","two glasses of waters","two water of glasses"], answer:"two glasses of water",
+  exp:"물 두 잔 = two <b>glasses</b> of water. glass는 -es를 붙여 glasses가 되고, water는 셀 수 없으니 그대로예요!" },
+{ src:"연습A 20번 변형", q:"어법상 옳은 것을 고르세요.<br><b>There are ______ and some cheese on the table.</b> (주스 두 병)",
+  choices:["two bottles of juice","two bottle of juices","two bottles of juices","two juice of bottles"], answer:"two bottles of juice",
+  exp:"주스 두 병 = two <b>bottles</b> of juice. 병(bottle)이 두 개니까 bottles, juice에는 -s를 붙이지 않아요. 순서도 '숫자+단위+of+명사'!" },
+
+/* ── 연습 B 6번 변형: How much + 셀 수 없는 명사 ── */
+{ src:"연습B 6번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>How ______ water do you drink a day?</b>",
+  choices:["much","many","a few","few"], answer:"much",
+  exp:"water는 셀 수 없는 명사죠? 양을 물을 때는 How <b>much</b> water예요. How many는 How many books처럼 셀 수 있는 복수명사와 함께 씁니다." },
+{ src:"연습B 6번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>How ______ money did you spend yesterday?</b>",
+  choices:["much","many","a few","few"], answer:"much",
+  exp:"money(돈)는 영어에서 셀 수 없는 명사예요! 그래서 How <b>much</b> money가 맞아요. 동전과 지폐는 세도, money 자체는 세지 않는답니다." },
+
+/* ── 연습 B 8번 변형: many + 복수명사 ── */
+{ src:"연습B 8번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>I need ______ strawberries to make juice.</b>",
+  choices:["many","much","a little","little"], answer:"many",
+  exp:"strawberries(딸기)는 셀 수 있는 명사의 복수형! '많은 딸기'는 <b>many</b> strawberries예요. much는 셀 수 없는 명사 담당이라는 것, 잊지 마세요." },
+{ src:"연습B 8번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>We need ______ tomatoes for the salad.</b>",
+  choices:["many","much","a little","little"], answer:"many",
+  exp:"tomatoes도 셀 수 있는 복수명사니까 <b>many</b>! 뒤에 오는 명사가 -s로 끝나는 복수형이면 many를 고르면 돼요." },
+
+/* ── 연습 B 9번 변형: a few + days ── */
+{ src:"연습B 9번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>We stayed ______ weeks in London.</b>",
+  choices:["a few","a little","much","little"], answer:"a few",
+  exp:"week(주)는 하나, 둘 셀 수 있어요! '몇 주'는 <b>a few</b> weeks. a little은 셀 수 없는 명사(a little water)에만 씁니다." },
+{ src:"연습B 9번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>I visited Busan ______ times last year.</b>",
+  choices:["a few","a little","much","little"], answer:"a few",
+  exp:"time이 '횟수(번)'라는 뜻일 때는 셀 수 있는 명사예요! 그래서 <b>a few</b> times(몇 번). '시간'이라는 뜻일 때만 셀 수 없다는 것이 포인트!" },
+
+/* ── 연습 B 10번 변형: few (거의 없는) + 복수명사 ── */
+{ src:"연습B 10번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>He has ______ friends, so he feels lonely.</b>",
+  choices:["few","little","much","a little"], answer:"few",
+  exp:"'거의 없다'는 부정의 의미 + 셀 수 있는 명사(friends) = <b>few</b>! 외로움을 느낀다고 했으니 친구가 '거의 없는' 상황이죠. little은 셀 수 없는 명사에 써요." },
+{ src:"연습B 10번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>She has ______ coins, so she can't buy the snack.</b>",
+  choices:["few","little","much","a little"], answer:"few",
+  exp:"과자를 살 수 없다 → 동전이 '거의 없다'는 뜻이죠? coins는 셀 수 있으니 <b>few</b> coins가 정답! few는 a few와 달리 부정적인 의미예요." }
+];
+var QUESTIONS3 = [
+/* ── 연습 B 12번 변형: a little → a few 고치기 ── */
+{ src:"연습B 12번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>I bought a little eggs in the market.</b>",
+  choices:["a little → a few","eggs → egg","bought → buyed","in → on"], answer:"a little → a few",
+  exp:"eggs는 셀 수 있는 명사의 복수형인데 a little이 왔으니 틀렸어요! 셀 수 있는 명사에는 <b>a few</b> eggs로 고쳐야 해요. a little은 셀 수 없는 명사 전용!" },
+{ src:"연습B 12번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>There are a little apples on the table.</b>",
+  choices:["a little → a few","apples → apple","are → is","on → in"], answer:"a little → a few",
+  exp:"apples(사과)는 셀 수 있으니 <b>a few</b> apples가 맞아요. There are(복수)와 apples는 그대로 두고, a little만 a few로 바꾸면 완벽한 문장!" },
+
+/* ── 연습 B 13번 변형: few time → little time ── */
+{ src:"연습B 13번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>I have few time to have lunch.</b>",
+  choices:["few → little","time → times","have → has","lunch → lunches"], answer:"few → little",
+  exp:"time(시간)은 셀 수 없는 명사예요! '시간이 거의 없다'는 <b>little</b> time으로 써야 해요. few는 few friends처럼 셀 수 있는 명사에만 씁니다." },
+{ src:"연습B 13번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>We have few money to spend.</b>",
+  choices:["few → little","money → moneys","have → has","spend → spending"], answer:"few → little",
+  exp:"money는 셀 수 없는 명사! '돈이 거의 없다'는 <b>little</b> money예요. 셀 수 없는 명사 + 거의 없다 = little, 셀 수 있는 명사 + 거의 없다 = few." },
+
+/* ── 연습 B 14번 변형: a bar of chocolate ── */
+{ src:"연습B 14번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>Would you like to have a bar of chocolates?</b>",
+  choices:["chocolates → chocolate","bar → bars","a → an","have → has"], answer:"chocolates → chocolate",
+  exp:"a bar of(한 개) 뒤의 chocolate은 셀 수 없는 명사라 -s를 붙이면 안 돼요! a bar of <b>chocolate</b>이 맞아요. 단위로 셀 때 뒤의 명사는 항상 원래 모양 그대로!" },
+{ src:"연습B 14번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>He bought two bars of soaps.</b>",
+  choices:["soaps → soap","bars → bar","bought → buyed","two → too"], answer:"soaps → soap",
+  exp:"비누 두 개 = two bars of <b>soap</b>. 복수는 이미 bars가 표현하고 있으니 soap에는 -s를 붙이지 않아요! -s는 딱 한 번, 단위에만." },
+
+/* ── 연습 B 15번 변형: little English ── */
+{ src:"연습B 15번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>She speaks few Japanese.</b>",
+  choices:["few → little","speaks → speak","Japanese → Japaneses","She → Her"], answer:"few → little",
+  exp:"언어(Japanese, English)는 셀 수 없는 명사예요! '일본어를 조금밖에 못한다'는 <b>little</b> Japanese로 써요. few는 셀 수 있는 명사 전용이라 여기선 틀려요." },
+{ src:"연습B 15번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>I drink few water in the morning.</b>",
+  choices:["few → little","water → waters","drink → drinks","I → My"], answer:"few → little",
+  exp:"water는 대표적인 셀 수 없는 명사! '물을 거의 안 마신다'는 <b>little</b> water예요. few/little 구분은 뒤의 명사가 셀 수 있는지만 보면 됩니다." },
+
+/* ── 연습 B 16번 변형: a glass of + 음료 ── */
+{ src:"연습B 16번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 오늘 아침에 우유 한 잔을 마셨다.</b>",
+  choices:["I drank a glass of milk this morning.","I drank a glass of milks this morning.","I drank a glasses of milk this morning.","I drank glass of milk this morning."], answer:"I drank a glass of milk this morning.",
+  exp:"차가운 음료 한 잔은 <b>a glass of</b> + 음료! 한 잔이니 glass는 단수, milk는 셀 수 없으니 그대로예요. 관사 a도 빠뜨리면 안 돼요!" },
+{ src:"연습B 16번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그녀는 물 한 잔을 마셨다.</b>",
+  choices:["She drank a glass of water.","She drank a glass of waters.","She drank a water of glass.","She drank glasses of water."], answer:"She drank a glass of water.",
+  exp:"물 한 잔 = <b>a glass of water</b>. 순서는 언제나 'a + 단위 + of + 명사'! water of glass처럼 순서를 바꾸면 안 돼요." },
+
+/* ── 연습 B 17번 변형: a pair of glasses(안경) ── */
+{ src:"연습B 17번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 어제 운동화 한 켤레를 샀다.</b>",
+  choices:["I bought a pair of sneakers yesterday.","I bought a pair of sneaker yesterday.","I bought a sneakers of pair yesterday.","I bought a pairs of sneakers yesterday."], answer:"I bought a pair of sneakers yesterday.",
+  exp:"운동화는 두 짝 한 세트니까 <b>a pair of sneakers</b>! pair 뒤의 명사는 항상 복수형(sneakers)이고, 한 켤레니까 pair는 단수예요." },
+{ src:"연습B 17번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그는 선글라스 하나를 샀다.</b>",
+  choices:["He bought a pair of sunglasses.","He bought a pair of sunglass.","He bought a sunglasses.","He bought pair of sunglasses."], answer:"He bought a pair of sunglasses.",
+  exp:"안경·선글라스는 렌즈가 두 개라 항상 복수형! 하나를 셀 때는 <b>a pair of sunglasses</b>로 표현해요. a sunglasses처럼 a와 복수형을 바로 붙이면 안 됩니다." },
+
+/* ── 연습 B 18번 변형: two pieces of paper and a pen ── */
+{ src:"연습B 18번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 종이 세 장과 연필 하나가 필요하다.</b>",
+  choices:["I need three pieces of paper and a pencil.","I need three piece of papers and a pencil.","I need three pieces of papers and pencil.","I need three paper of pieces and a pencil."], answer:"I need three pieces of paper and a pencil.",
+  exp:"종이 세 장 = three <b>pieces</b> of paper (paper에 -s 금지!), 연필은 셀 수 있으니 그냥 <b>a pencil</b>. 셀 수 없는 명사만 단위가 필요하다는 걸 기억해요!" },
+{ src:"연습B 18번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 종이 한 장과 지우개 하나가 필요하다.</b>",
+  choices:["I need a piece of paper and an eraser.","I need a piece of papers and an eraser.","I need a paper and an eraser.","I need piece of paper and a eraser."], answer:"I need a piece of paper and an eraser.",
+  exp:"종이 한 장 = <b>a piece of paper</b>, 지우개는 모음 소리(e)로 시작하니 <b>an</b> eraser! 관사 a/an 구분까지 함께 챙기면 완벽해요." },
+
+/* ── 연습 B 19번 변형: a little pizza (조금 먹었다) ── */
+{ src:"연습B 19번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 저녁으로 치즈를 조금 먹었다.</b>",
+  choices:["I had a little cheese for dinner.","I had a few cheese for dinner.","I had a few cheeses for dinner.","I had many cheese for dinner."], answer:"I had a little cheese for dinner.",
+  exp:"cheese는 셀 수 없는 명사! '조금'은 <b>a little</b> cheese예요. 음식 덩어리 자체(cheese, pizza, bread)는 대부분 셀 수 없다는 것을 기억하세요." },
+{ src:"연습B 19번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그는 아침으로 빵을 조금 먹었다.</b>",
+  choices:["He had a little bread for breakfast.","He had a few bread for breakfast.","He had a few breads for breakfast.","He had many bread for breakfast."], answer:"He had a little bread for breakfast.",
+  exp:"bread도 셀 수 없는 명사죠? '조금의 빵'은 <b>a little</b> bread! 빵을 세고 싶으면 a slice of bread(한 장), a loaf of bread(한 덩이)처럼 단위를 써야 해요." },
+
+/* ── 서술형 1번 변형: 그림 보고 수량 표현 ── */
+{ src:"서술형 1번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>탁자 위에 우유 한 잔과 케이크 두 조각이 있다.</b>",
+  choices:["There are a glass of milk and two pieces of cake on the table.","There are a glass of milks and two piece of cakes on the table.","There are a milk and two cakes on the table.","There are a glasses of milk and two pieces of cakes on the table."], answer:"There are a glass of milk and two pieces of cake on the table.",
+  exp:"우유 한 잔 = <b>a glass of milk</b>, 케이크 두 조각 = <b>two pieces of cake</b>. 단위에만 복수 -s를 붙이고, milk와 cake는 그대로 두는 게 포인트!" },
+{ src:"서술형 1번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>탁자 위에 주스 한 잔과 빵 세 덩이가 있다.</b>",
+  choices:["There are a glass of juice and three loaves of bread on the table.","There are a glass of juice and three loafs of bread on the table.","There are a juice and three breads on the table.","There are a glass of juices and three loaves of breads on the table."], answer:"There are a glass of juice and three loaves of bread on the table.",
+  exp:"주스 한 잔 = a glass of juice, 빵 세 덩이 = three <b>loaves</b> of bread! loaf의 복수는 loaves(f→ves)라는 불규칙 변화를 꼭 기억하세요." },
+
+/* ── 서술형 2번 변형: 함께 나눈 음식 ── */
+{ src:"서술형 2번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그들은 커피 두 잔과 빵 한 덩이를 함께 나눴다.</b>",
+  choices:["They shared two cups of coffee and a loaf of bread.","They shared two cup of coffees and a loaf of bread.","They shared two cups of coffees and a loaves of bread.","They shared two coffees cup and a bread."], answer:"They shared two cups of coffee and a loaf of bread.",
+  exp:"커피 두 잔 = two <b>cups</b> of coffee, 빵 한 덩이 = <b>a loaf of</b> bread. 뜨거운 음료는 cup, 빵 덩어리는 loaf — 짝꿍 단위를 잘 맞춰주세요!" },
+{ src:"서술형 2번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>우리는 차 한 잔과 케이크 두 조각을 함께 나눴다.</b>",
+  choices:["We shared a cup of tea and two pieces of cake.","We shared a cup of teas and two piece of cakes.","We shared a tea and two cakes.","We shared a cups of tea and two pieces of cakes."], answer:"We shared a cup of tea and two pieces of cake.",
+  exp:"차 한 잔 = <b>a cup of tea</b>, 케이크 두 조각 = two <b>pieces</b> of cake. 하나일 땐 단위도 단수, 둘 이상일 땐 단위만 복수!" }
+];
+var QUESTIONS4 = [
+/* ── 서술형 3번 변형: 미술 준비물 ── */
+{ src:"서술형 3번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>학생들은 풀 두 개와 가위 한 개가 필요하다.</b>",
+  choices:["They need two sticks of glue and a pair of scissors.","They need two stick of glues and a pair of scissor.","They need two glues and a scissors.","They need two sticks of glues and a pairs of scissors."], answer:"They need two sticks of glue and a pair of scissors.",
+  exp:"풀은 <b>a stick of glue</b>로 세니까 두 개는 two <b>sticks</b> of glue! 가위는 항상 복수형이라 <b>a pair of scissors</b>. 두 표현 모두 오답노트 단골이었죠?" },
+{ src:"서술형 3번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>미술 시간에 종이 한 장과 가위 한 개가 필요하다.</b>",
+  choices:["We need a sheet of paper and a pair of scissors.","We need a sheet of papers and a pair of scissor.","We need a paper and a scissor.","We need sheet of paper and pair of scissors."], answer:"We need a sheet of paper and a pair of scissors.",
+  exp:"종이 한 장 = <b>a sheet of paper</b> (a piece of paper도 가능!), 가위 한 개 = <b>a pair of scissors</b>. scissors의 -s는 빼면 안 돼요!" },
+
+/* ── 서술형 4번 변형: 우유 병 + 시리얼 그릇 ── */
+{ src:"서술형 4번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>탁자 위에 물 한 병과 수프 한 그릇이 있다.</b>",
+  choices:["There are a bottle of water and a bowl of soup on the table.","There are a bottle of waters and a bowls of soup on the table.","There are a water and a soup on the table.","There are a bottles of water and bowl of soups on the table."], answer:"There are a bottle of water and a bowl of soup on the table.",
+  exp:"물 한 병 = <b>a bottle of water</b>, 수프 한 그릇 = <b>a bowl of soup</b>. 병에 든 건 bottle, 그릇에 담긴 건 bowl — 상황에 맞는 단위를 골라요!" },
+{ src:"서술형 4번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>탁자 위에 주스 두 병과 시리얼 한 그릇이 있다.</b>",
+  choices:["There are two bottles of juice and a bowl of cereal on the table.","There are two bottle of juices and a bowl of cereals on the table.","There are two juices and a cereal on the table.","There are two bottles of juices and a bowls of cereal on the table."], answer:"There are two bottles of juice and a bowl of cereal on the table.",
+  exp:"주스 두 병 = two <b>bottles</b> of juice, 시리얼 한 그릇 = <b>a bowl of cereal</b>. 숫자가 2 이상일 때만 단위에 -s를 붙인다는 규칙, 이제 익숙해졌죠?" },
+
+/* ── 서술형 5번 변형: 쇼핑 (pairs) ── */
+{ src:"서술형 5번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 양말 세 켤레와 장갑 한 켤레를 샀다.</b>",
+  choices:["I bought three pairs of socks and a pair of gloves.","I bought three pair of socks and a pairs of gloves.","I bought three socks and a glove.","I bought three pairs of sock and a pair of glove."], answer:"I bought three pairs of socks and a pair of gloves.",
+  exp:"세 켤레 = three <b>pairs</b> of socks (pair에 -s!), 한 켤레 = <b>a pair of</b> gloves. pair 뒤의 socks, gloves는 언제나 복수형이에요!" },
+{ src:"서술형 5번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 신발 두 켤레와 바지 한 벌을 샀다.</b>",
+  choices:["I bought two pairs of shoes and a pair of pants.","I bought two pair of shoes and a pants.","I bought two shoes and a pant.","I bought two pairs of shoe and a pair of pant."], answer:"I bought two pairs of shoes and a pair of pants.",
+  exp:"신발 두 켤레 = two <b>pairs</b> of shoes, 바지 한 벌 = <b>a pair of pants</b>. 바지는 다리가 두 개라 항상 pants(복수형)! pant라고 쓰면 안 돼요." },
+
+/* ── 서술형 6번 변형: a lot of homework / much time ── */
+{ src:"서술형 6번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>He has ______ homework to do today.</b> (숙제가 많다)",
+  choices:["a lot of","many","a few","few"], answer:"a lot of",
+  exp:"homework(숙제)는 셀 수 없는 명사예요! 그래서 many가 아니라 <b>a lot of</b>(또는 much) homework. a lot of는 셀 수 있든 없든 다 쓸 수 있는 만능 표현이에요." },
+{ src:"서술형 6번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>She doesn't have ______ time to sleep.</b> (시간이 많이 없다)",
+  choices:["much","many","a few","few"], answer:"much",
+  exp:"time은 셀 수 없는 명사니까 <b>much</b> time! 특히 부정문(doesn't have)에서는 much가 자연스러워요. many time은 틀린 표현입니다." },
+
+/* ── 서술형 7번 변형: spoonfuls of honey ── */
+{ src:"서술형 7번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>나는 커피에 설탕 두 스푼을 넣었다.</b>",
+  choices:["I put two spoonfuls of sugar into my coffee.","I put two spoonful of sugars into my coffee.","I put two sugars into my coffee.","I put two spoonfuls of sugars into my coffee."], answer:"I put two spoonfuls of sugar into my coffee.",
+  exp:"설탕 두 스푼 = two <b>spoonfuls</b> of sugar! spoonful(한 숟갈)의 복수는 spoonful<b>s</b>이고, sugar는 셀 수 없으니 그대로 둡니다." },
+{ src:"서술형 7번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그녀는 시리얼 한 그릇에 꿀 세 스푼을 넣었다.</b>",
+  choices:["She put three spoonfuls of honey into a bowl of cereal.","She put three spoonful of honeys into a bowl of cereal.","She put three honeys into a cereal.","She put three spoonfuls of honeys into a bowls of cereal."], answer:"She put three spoonfuls of honey into a bowl of cereal.",
+  exp:"꿀 세 스푼 = three <b>spoonfuls</b> of honey, 시리얼 한 그릇 = <b>a bowl of cereal</b>. honey, cereal 모두 셀 수 없는 명사라 -s 금지!" },
+
+/* ── 서술형 8번 변형: a loaf of bread + slices of cheese ── */
+{ src:"서술형 8번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>엄마는 치즈 세 장과 빵 한 덩이를 샀다.</b>",
+  choices:["Mom bought three slices of cheese and a loaf of bread.","Mom bought three slice of cheeses and a loaf of bread.","Mom bought three cheeses and a bread.","Mom bought three slices of cheeses and a loaves of bread."], answer:"Mom bought three slices of cheese and a loaf of bread.",
+  exp:"치즈 세 장 = three <b>slices</b> of cheese, 빵 한 덩이 = <b>a loaf of bread</b>. 얇게 썬 것은 slice, 통째로 된 덩어리는 loaf로 세요!" },
+{ src:"서술형 8번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>아빠는 샌드위치를 위해 햄 두 장과 빵 두 덩이를 샀다.</b>",
+  choices:["Dad bought two slices of ham and two loaves of bread for sandwiches.","Dad bought two slice of hams and two loafs of bread for sandwiches.","Dad bought two hams and two breads for sandwiches.","Dad bought two slices of hams and two loaves of breads for sandwiches."], answer:"Dad bought two slices of ham and two loaves of bread for sandwiches.",
+  exp:"햄 두 장 = two <b>slices</b> of ham, 빵 두 덩이 = two <b>loaves</b> of bread. loaf → loaves 불규칙 복수와 'ham, bread에 -s 금지' 두 가지를 모두 지켜야 해요!" },
+
+/* ── 서술형 9번 변형: a piece of information / much snow ── */
+{ src:"서술형 9번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>The news gave us a slice of information about the weather.</b>",
+  choices:["a slice of → a piece of","information → informations","gave → give","us → we"], answer:"a slice of → a piece of",
+  exp:"information(정보)은 피자처럼 자를 수 없죠? 그래서 slice가 아니라 <b>a piece of</b> information으로 써요! advice(조언)도 마찬가지로 a piece of advice랍니다." },
+{ src:"서술형 9번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>There will be many snow this winter.</b>",
+  choices:["many → much","snow → snows","will → would","winter → winters"], answer:"many → much",
+  exp:"snow(눈)는 셀 수 없는 명사예요! '많은 눈'은 <b>much</b> snow(또는 a lot of snow). many는 셀 수 있는 복수명사에만 쓸 수 있어요." },
+
+/* ── 서술형 10번 변형: 알맞은 단위 짝 고르기 ── */
+{ src:"서술형 10번 변형", q:"어법상 <b>옳은</b> 것을 고르세요.",
+  choices:["a glass of milk","a glasses of milk","a piece of soda","two slices of pizzas"], answer:"a glass of milk",
+  exp:"<b>a glass of milk</b>(우유 한 잔)만 완벽한 표현! a glasses(X — a와 복수형은 함께 못 써요), a piece of soda(X — 음료는 a cup/glass of), two slices of pizzas(X — pizza에 -s 금지)." },
+{ src:"서술형 10번 변형", q:"어법상 <b>틀린</b> 것을 고르세요.",
+  choices:["a piece of soda","a piece of cake","two slices of pizza","a cup of soda"], answer:"a piece of soda",
+  exp:"soda(탄산음료)는 액체라서 조각(piece)으로 셀 수 없어요! <b>a cup of soda</b> 또는 a glass of soda가 맞아요. 액체는 cup/glass/bottle, 조각나는 음식은 piece/slice!" },
+
+/* ── 서술형 11번 변형: a pair of socks / eyeglasses ── */
+{ src:"서술형 11번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>He always loses a piece of his socks.</b>",
+  choices:["a piece of → a pair of","socks → sock","loses → lose","his → he"], answer:"a piece of → a pair of",
+  exp:"양말은 두 짝이 한 세트라서 piece가 아니라 <b>a pair of</b> socks로 세요! piece는 케이크, 종이처럼 조각나는 것에 쓰는 단위예요." },
+{ src:"서술형 11번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>She broke a sheet of eyeglasses.</b>",
+  choices:["a sheet of → a pair of","eyeglasses → eyeglass","broke → breaked","She → Her"], answer:"a sheet of → a pair of",
+  exp:"안경(eyeglasses)은 렌즈 두 개 세트니까 <b>a pair of</b> eyeglasses! sheet는 종이처럼 얇고 평평한 것(a sheet of paper)에만 쓰는 단위예요." },
+
+/* ── 서술형 12번 변형: two cups of coffee ── */
+{ src:"서술형 12번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>The woman had a loaf of bread and two cups of coffees.</b>",
+  choices:["coffees → coffee","loaf → loafs","bread → breads","cups → cup"], answer:"coffees → coffee",
+  exp:"복수는 이미 cup<b>s</b>가 나타내고 있어요! coffee는 셀 수 없는 명사라 -s를 붙이면 안 됩니다. two cups of <b>coffee</b>가 올바른 표현이에요." },
+{ src:"서술형 12번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>He drank three glasses of milks.</b>",
+  choices:["milks → milk","glasses → glass","drank → drink","three → third"], answer:"milks → milk",
+  exp:"우유 세 잔 = three glasses of <b>milk</b>! glasses는 복수가 맞지만, milk는 셀 수 없는 명사이므로 milks는 틀려요. -s는 단위에만, 딱 한 번!" }
+];
+var QUESTIONS5 = [
+/* ── 서술형 13번 변형: a piece of advice ── */
+{ src:"서술형 13번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>I wanted a slice of advice from my mom.</b>",
+  choices:["a slice of → a piece of","advice → advices","wanted → want","my → me"], answer:"a slice of → a piece of",
+  exp:"advice(조언)는 눈에 보이지 않으니 자를(slice) 수 없죠! 조언 하나는 <b>a piece of advice</b>로 표현해요. information, advice는 piece와 짝꿍!" },
+{ src:"서술형 13번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>Can I give you a sheet of advice?</b>",
+  choices:["a sheet of → a piece of","advice → advices","give → gives","you → your"], answer:"a sheet of → a piece of",
+  exp:"sheet는 종이처럼 얇은 것에 쓰는 단위예요. 조언은 <b>a piece of advice</b>! '조언 한 마디'가 필요할 땐 언제나 piece를 떠올리세요." },
+
+/* ── 서술형 14번 변형: two sheets of paper ── */
+{ src:"서술형 14번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>The student asked for two sheet of paper.</b>",
+  choices:["sheet → sheets","paper → papers","asked → ask","for → to"], answer:"sheet → sheets",
+  exp:"two가 있으니 단위 sheet를 복수형 <b>sheets</b>로 바꿔야 해요! two sheet(X) → two <b>sheets</b> of paper(O). paper는 그대로 두는 것도 잊지 마세요." },
+{ src:"서술형 14번 변형", q:"틀린 부분을 바르게 고친 것을 고르세요.<br><b>He handed me three sheet of paper.</b>",
+  choices:["sheet → sheets","paper → papers","handed → hand","me → I"], answer:"sheet → sheets",
+  exp:"three 뒤의 단위는 반드시 복수! three <b>sheets</b> of paper가 맞아요. '숫자(2 이상) + 단위-s + of + 셀 수 없는 명사' 공식을 항상 확인하세요." },
+
+/* ── 서술형 15번 변형: 배열 — a bar of soap ── */
+{ src:"서술형 15번 변형", q:"우리말에 맞게 바르게 배열된 것을 고르세요.<br><b>목욕탕 안에 비누 한 개가 있다.</b><br>There is ______ in the bathtub.",
+  choices:["a bar of soap","a soap of bar","bar a of soap","a bars of soap"], answer:"a bar of soap",
+  exp:"비누 한 개는 <b>a bar of soap</b>! 순서는 언제나 'a + 단위(bar) + of + 명사(soap)'예요. 초콜릿도 같은 단위를 써요(a bar of chocolate)." },
+{ src:"서술형 15번 변형", q:"우리말에 맞게 바르게 배열된 것을 고르세요.<br><b>그는 초콜릿 한 개를 먹었다.</b><br>He ate ______.",
+  choices:["a bar of chocolate","a chocolate of bar","bar of a chocolate","a bars of chocolate"], answer:"a bar of chocolate",
+  exp:"막대 모양 초콜릿 한 개 = <b>a bar of chocolate</b>. soap(비누)과 chocolate(초콜릿)은 bar로 세는 단짝이에요!" },
+
+/* ── 서술형 16번 변형: 배열 — two pairs of socks ── */
+{ src:"서술형 16번 변형", q:"우리말에 맞게 바르게 배열된 것을 고르세요.<br><b>그녀는 아들을 위해 양말 두 켤레를 샀다.</b><br>She bought ______ for her son.",
+  choices:["two pairs of socks","two pair of socks","two pairs of sock","pairs two of socks"], answer:"two pairs of socks",
+  exp:"두 켤레니까 pair도 복수(<b>pairs</b>), 양말도 항상 복수(<b>socks</b>)! two pairs of socks — 여기서는 -s가 두 번 붙는 게 맞아요." },
+{ src:"서술형 16번 변형", q:"우리말에 맞게 바르게 배열된 것을 고르세요.<br><b>나는 장갑 세 켤레가 필요하다.</b><br>I need ______.",
+  choices:["three pairs of gloves","three pair of gloves","three pairs of glove","pairs three of gloves"], answer:"three pairs of gloves",
+  exp:"세 켤레 = three <b>pairs</b> of <b>gloves</b>. pair류는 특별해요 — 단위(pairs)도, 명사(gloves)도 둘 다 복수형이 됩니다!" },
+
+/* ── 서술형 17번 변형: 배열 — a bottle of wine + two slices of pizza ── */
+{ src:"서술형 17번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그 남자는 주스 한 병과 피자 두 조각을 주문했다.</b>",
+  choices:["The man ordered a bottle of juice and two slices of pizza.","The man ordered a bottle of juices and two slice of pizzas.","The man ordered a juice and two pizzas.","The man ordered a bottles of juice and two slices of pizzas."], answer:"The man ordered a bottle of juice and two slices of pizza.",
+  exp:"주스 한 병 = <b>a bottle of juice</b>, 피자 두 조각 = two <b>slices</b> of pizza. 병에 든 액체는 bottle, 잘라 놓은 피자는 slice로 세요!" },
+{ src:"서술형 17번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그녀는 물 한 병과 케이크 세 조각을 주문했다.</b>",
+  choices:["She ordered a bottle of water and three pieces of cake.","She ordered a bottle of waters and three piece of cakes.","She ordered a water and three cakes.","She ordered a bottles of water and three pieces of cakes."], answer:"She ordered a bottle of water and three pieces of cake.",
+  exp:"물 한 병 = <b>a bottle of water</b>, 케이크 세 조각 = three <b>pieces</b> of cake. 단위에만 -s를 붙이는 규칙, 이제 완전히 내 것으로 만들었죠?" },
+
+/* ── 서술형 18번 변형: 문맥 속 단위 고르기 (spoonful/slice/bottle) ── */
+{ src:"서술형 18번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>The cook put two ______ of oil in the pan.</b>",
+  choices:["spoonfuls","spoonful","sheets","pairs"], answer:"spoonfuls",
+  exp:"기름(oil)은 숟가락으로 떠서 세죠! two가 있으니 복수형 <b>spoonfuls</b>가 정답이에요. spoonful 그대로 쓰면 two와 어울리지 않아요." },
+{ src:"서술형 18번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>He will serve the food with a ______ of champagne.</b>",
+  choices:["bottle","loaf","slice","pair"], answer:"bottle",
+  exp:"샴페인은 병에 담긴 액체니까 <b>a bottle of</b> champagne! loaf는 빵, slice는 얇은 조각, pair는 짝이 있는 물건에 쓰는 단위예요." },
+
+/* ── 서술형 19번 변형: 문맥 속 단위 고르기 (piece/glass/sheet) ── */
+{ src:"서술형 19번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>I went to see a teacher to get a ______ of advice.</b>",
+  choices:["piece","sheet","pair","loaf"], answer:"piece",
+  exp:"조언(advice)은 <b>a piece of advice</b>! 눈에 안 보이는 명사(advice, information)는 piece와 짝을 이룬다는 것을 기억하세요." },
+{ src:"서술형 19번 변형", q:"빈칸에 알맞은 것을 고르세요.<br><b>She offered me two ______ of water and two sheets of paper.</b>",
+  choices:["glasses","glass","pieces","loaves"], answer:"glasses",
+  exp:"물 두 잔이니까 glass의 복수형 <b>glasses</b>! glass는 -es를 붙여 복수를 만들어요. two 뒤에 단수 glass를 쓰면 틀립니다." },
+
+/* ── 서술형 20번 변형: didn't have much time ── */
+{ src:"서술형 20번 변형", q:"우리말에 맞게 바르게 배열된 것을 고르세요.<br><b>그녀는 많은 시간을 가지고 있지 않았다.</b>",
+  choices:["She didn't have much time.","She didn't have many time.","She didn't has much time.","She don't have much time."], answer:"She didn't have much time.",
+  exp:"time은 셀 수 없으니 <b>much</b> time! 그리고 didn't 뒤에는 동사원형 <b>have</b>가 와요. many time(X), didn't has(X) 모두 함정이에요." },
+{ src:"서술형 20번 변형", q:"우리말에 맞는 문장을 고르세요.<br><b>그는 많은 돈을 가지고 있지 않다.</b>",
+  choices:["He doesn't have much money.","He doesn't have many money.","He don't have much money.","He doesn't has much money."], answer:"He doesn't have much money.",
+  exp:"money는 셀 수 없는 명사 → <b>much</b> money! 주어가 He니까 doesn't, 그 뒤엔 동사원형 have. 수량 표현과 부정문 만들기를 한 번에 연습했어요!" }
+];
+
+var ALL = QUESTIONS.concat(QUESTIONS2, QUESTIONS3, QUESTIONS4, QUESTIONS5);
+
+/* ══════ 진행 로직 ══════ */
+var studentName = "";
+var current = 0;
+var correctCount = 0;
+var wrongNumbers = [];
+var answersLog = [];
+var startTime = 0;
+var shuffledChoices = null;
+
+var nameInput = document.getElementById("name-input");
+var startBtn = document.getElementById("start-btn");
+
+nameInput.addEventListener("input", function () {
+  startBtn.disabled = nameInput.value.trim().length === 0;
+});
+nameInput.addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && !startBtn.disabled) startBtn.click();
+});
+
+startBtn.addEventListener("click", function () {
+  studentName = nameInput.value.trim();
+  if (!studentName) return;
+  startTime = Date.now();
+  document.getElementById("start-card").classList.add("hidden");
+  document.getElementById("quiz-card").classList.remove("hidden");
+  showQuestion();
+});
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+var CIRCLED = ["①", "②", "③", "④", "⑤"];
+
+function showQuestion() {
+  var q = ALL[current];
+  document.getElementById("prog-num").textContent = (current + 1) + " / " + ALL.length;
+  document.getElementById("prog-pct").textContent = Math.round(current / ALL.length * 100) + "%";
+  document.getElementById("bar-fill").style.width = (current / ALL.length * 100) + "%";
+  document.getElementById("srctag").textContent = q.src;
+  document.getElementById("qtext").innerHTML = "Q" + (current + 1) + ". " + q.q;
+  var box = document.getElementById("choices");
+  box.innerHTML = "";
+  shuffledChoices = shuffle(q.choices);
+  shuffledChoices.forEach(function (c, i) {
+    var b = document.createElement("button");
+    b.className = "choice";
+    b.innerHTML = '<span class="num">' + CIRCLED[i] + "</span>" + c;
+    b.addEventListener("click", function () { pick(c); });
+    box.appendChild(b);
+  });
+  window.scrollTo(0, 0);
+}
+
+/* 숫자키 1~4로도 선택 가능 */
+document.addEventListener("keydown", function (e) {
+  if (document.getElementById("quiz-card").classList.contains("hidden")) return;
+  var n = parseInt(e.key, 10);
+  if (n >= 1 && n <= shuffledChoices.length) pick(shuffledChoices[n - 1]);
+});
+
+var locked = false;
+function pick(choice) {
+  if (locked) return; locked = true;
+  var q = ALL[current];
+  var ok = choice === q.answer;
+  if (ok) correctCount++;
+  else wrongNumbers.push(current + 1);
+  answersLog.push({ no: current + 1, ok: ok, chosen: choice, answer: q.answer });
+  setTimeout(function () {
+    locked = false;
+    current++;
+    if (current < ALL.length) showQuestion();
+    else showResult();
+  }, 250);
+}
+
+function showResult() {
+  document.getElementById("quiz-card").classList.add("hidden");
+  document.getElementById("result-card").classList.remove("hidden");
+  document.getElementById("score-line").textContent = correctCount + " / " + ALL.length;
+  document.getElementById("wrong-line").textContent =
+    wrongNumbers.length ? "틀린 문항: " + wrongNumbers.join(", ") : "전부 다 맞았어요! 최고예요! 🏆";
+
+  var expBox = document.getElementById("explanations");
+  ALL.forEach(function (q, i) {
+    var log = answersLog[i];
+    var d = document.createElement("div");
+    d.className = "exp" + (log.ok ? "" : " wrong");
+    d.innerHTML = '<div class="exp-head"><b>Q' + (i + 1) + " (" + q.src + ") " +
+      (log.ok ? "정답! ✓" : "오답 (내 답: " + log.chosen + " → 정답: " + q.answer + ")") +
+      "</b></div>" + q.exp;
+    expBox.appendChild(d);
+  });
+
+  engfitSubmitWithStatus({
+    quizId: "clinic-leeseoyeon-0718",
+    quizTitle: "이서연 수량 표현 오답 클리닉 (92문항)",
+    student: studentName,
+    score: correctCount,
+    total: ALL.length,
+    wrong: wrongNumbers,
+    durationSec: Math.round((Date.now() - startTime) / 1000),
+    detail: answersLog
+  });
+  window.scrollTo(0, 0);
+}
+
+document.getElementById("kakao-btn").addEventListener("click", function () {
+  var msg = "[영핏 오답 클리닉 결과]\n학생: " + studentName +
+            "\n퀴즈: 수량 표현 오답 클리닉 (92문항)" +
+            "\n점수: " + correctCount + "/" + ALL.length +
+            "\n풀이 시간: " + Math.round((Date.now() - startTime) / 60000) + "분" +
+            "\n틀린 문항: " + (wrongNumbers.length ? wrongNumbers.join(", ") : "없음") +
+            "\n- 영핏 지나티처";
+  navigator.clipboard.writeText(msg).then(function () {
+    document.getElementById("kakao-btn").textContent = "복사 완료! 카톡에 붙여넣기 하세요 ✓";
+  }).catch(function () {
+    prompt("아래 내용을 길게 눌러 복사하세요", msg);
+  });
+});
+</script>
+</body>
+</html>
