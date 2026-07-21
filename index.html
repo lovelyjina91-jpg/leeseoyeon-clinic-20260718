@@ -43,8 +43,10 @@
   <div class="card" id="start-card">
     <h1>이서연의 수량 표현 오답 클리닉 🌱</h1>
     <p class="sub">문법훈련 오답노트(7/10~7/18) 변형문제 · 총 92문항<br>
-    셀 수 있는/없는 명사 · many/much · a few/a little · 단위 명사<br>
+    <b>3개 영역</b>으로 나눠서 진행해요 — 1영역(28) · 2영역(32) · 3영역(32)<br>
+    영역이 끝날 때마다 결과를 복사해서 지나티처에게 보내면 돼요!<br>
     💡 문제마다 위에 <b>개념 설명 카드</b>가 있으니 먼저 읽고 풀면 어렵지 않아요!<br>
+    풀던 기록은 자동 저장되니 중간에 꺼져도 이어서 할 수 있어요 😊<br>
     이름을 입력하고 시작하세요!</p>
     <input type="text" id="name-input" placeholder="이름" maxlength="20" autocomplete="off">
     <button class="btn" id="start-btn" disabled>시작하기</button>
@@ -60,16 +62,30 @@
     <div id="choices"></div>
   </div>
 
-  <!-- 결과 화면 -->
-  <div class="card hidden" id="result-card">
-    <h1>수고했어요, 서연아! 🎉</h1>
-    <div class="score-big" id="score-line"></div>
-    <p class="sub" id="wrong-line" style="text-align:center"></p>
-    <div id="submit-status"></div>
-    <button class="btn" id="kakao-btn">지나티처에게 보낼 결과 복사 (카톡용)</button>
+  <!-- 이어하기 화면 -->
+  <div class="card hidden" id="resume-card">
+    <h1>이어서 풀 수 있어요! 🔄</h1>
+    <p class="sub" id="resume-info"></p>
+    <button class="btn" id="resume-btn">이어서 하기</button>
+    <button class="btn" id="restart-btn" style="background:#b8c4c2">처음부터 다시 하기</button>
+  </div>
+
+  <!-- 영역별 결과 화면 -->
+  <div class="card hidden" id="sec-result-card">
+    <h1 id="sec-result-title"></h1>
+    <div class="score-big" id="sec-score"></div>
+    <p class="sub" id="sec-wrong" style="text-align:center"></p>
+    <button class="btn" id="sec-copy-btn"></button>
+    <button class="btn" id="next-sec-btn" style="background:#38699e"></button>
+    <div id="total-block" class="hidden" style="margin-top:22px; border-top:2px dashed #dde5e3; padding-top:18px">
+      <p class="sub" style="text-align:center; margin-bottom:4px">🏆 전체 최종 결과</p>
+      <div class="score-big" id="total-score"></div>
+      <p class="sub" id="total-detail" style="text-align:center"></p>
+      <button class="btn" id="total-copy-btn">전체 결과 복사 (카톡용)</button>
+    </div>
     <div style="margin-top:20px">
-      <p class="sub" style="margin-bottom:10px">📝 전체 해설 — 틀린 문제 위주로 꼭 읽어보세요!</p>
-      <div id="explanations"></div>
+      <p class="sub" style="margin-bottom:10px">📝 이 영역 해설 — 틀린 문제 위주로 꼭 읽어보세요!</p>
+      <div id="sec-explanations"></div>
     </div>
   </div>
 
@@ -96,16 +112,6 @@ async function engfitSubmit(r) {
   }
 }
 
-var _engfitSent = false;
-async function engfitSubmitWithStatus(r) {
-  if (_engfitSent) return; _engfitSent = true;
-  var el = document.getElementById("submit-status");
-  el.textContent = "결과 전송 중...";
-  el.style.color = "#888";
-  var ok = await engfitSubmit(r);
-  if (ok) { el.textContent = "✓ 결과가 지나티처에게 자동 전송되었어요"; el.style.color = "#2e7d6e"; }
-  else { el.textContent = "전송이 안 됐어요 — 아래 버튼으로 복사해서 카톡으로 보내주세요!"; el.style.color = "#c0392b"; }
-}
 
 /* ══════ 문제 데이터 (46문항 × 유사문제 2 = 92문항) ══════ */
 /* ══════ 문제 위에 보여줄 기초 개념 설명 (유형별) ══════ */
@@ -533,15 +539,49 @@ var QUESTIONS5 = [
 
 var ALL = QUESTIONS.concat(QUESTIONS2, QUESTIONS3, QUESTIONS4, QUESTIONS5);
 
-/* ══════ 진행 로직 ══════ */
+/* ══════ 3개 영역 구성 ══════ */
+var SECTIONS = [
+  { name: "1영역 · 연습문제 A",              start: 0,  end: 28 },
+  { name: "2영역 · 연습문제 B + 서술형 1~4", start: 28, end: 60 },
+  { name: "3영역 · 서술형 5~20",             start: 60, end: 92 }
+];
+function secIndex(i) { return i < 28 ? 0 : (i < 60 ? 1 : 2); }
+
+/* ══════ 진행 상태 ══════ */
 var studentName = "";
 var current = 0;
-var correctCount = 0;
-var wrongNumbers = [];
-var answersLog = [];
-var startTime = 0;
+var answersLog = [];           // {no, ok, chosen, answer}
+var elapsed = [0, 0, 0];       // 영역별 풀이 시간(초)
+var sent = [false, false, false];
+var lastTick = 0;
 var shuffledChoices = null;
 
+/* ══════ 진행 자동 저장 (튕김 대비) ══════ */
+var SAVE_KEY = "clinic-leeseoyeon-0718";
+function saveState() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 3, name: studentName, current: current, log: answersLog, elapsed: elapsed, sent: sent
+    }));
+  } catch (e) {}
+}
+function loadState() {
+  try {
+    var s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    return (s && s.v === 3 && s.name && s.log) ? s : null;
+  } catch (e) { return null; }
+}
+function clearState() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
+/* ══════ 화면 전환 도우미 ══════ */
+function show(id) {
+  ["start-card", "resume-card", "quiz-card", "sec-result-card"].forEach(function (c) {
+    document.getElementById(c).classList.toggle("hidden", c !== id);
+  });
+  window.scrollTo(0, 0);
+}
+
+/* ══════ 시작 / 이어하기 ══════ */
 var nameInput = document.getElementById("name-input");
 var startBtn = document.getElementById("start-btn");
 
@@ -551,16 +591,45 @@ nameInput.addEventListener("input", function () {
 nameInput.addEventListener("keydown", function (e) {
   if (e.key === "Enter" && !startBtn.disabled) startBtn.click();
 });
-
 startBtn.addEventListener("click", function () {
   studentName = nameInput.value.trim();
   if (!studentName) return;
-  startTime = Date.now();
-  document.getElementById("start-card").classList.add("hidden");
-  document.getElementById("quiz-card").classList.remove("hidden");
+  clearState();
+  current = 0; answersLog = []; elapsed = [0, 0, 0]; sent = [false, false, false];
+  lastTick = Date.now();
+  saveState();
+  show("quiz-card");
   showQuestion();
 });
 
+var savedState = loadState();
+if (savedState && savedState.current < ALL.length && savedState.log.length > 0) {
+  document.getElementById("resume-info").textContent =
+    savedState.name + " · " + savedState.log.length + "문제까지 푼 기록이 있어요. 이어서 풀까요?";
+  show("resume-card");
+}
+document.getElementById("resume-btn").addEventListener("click", function () {
+  studentName = savedState.name;
+  current = savedState.current;
+  answersLog = savedState.log;
+  elapsed = savedState.elapsed || [0, 0, 0];
+  sent = savedState.sent || [false, false, false];
+  lastTick = Date.now();
+  // 영역 경계에서 튕겼으면(영역은 다 풀고 결과 화면을 못 본 경우) 그 영역 결과부터 보여주기
+  var si = secIndex(Math.max(0, current - 1));
+  if (current === SECTIONS[si].end && answersLog.length === current) {
+    showSectionResult(si);
+  } else {
+    show("quiz-card");
+    showQuestion();
+  }
+});
+document.getElementById("restart-btn").addEventListener("click", function () {
+  clearState();
+  show("start-card");
+});
+
+/* ══════ 문제 표시 ══════ */
 function shuffle(arr) {
   var a = arr.slice();
   for (var i = a.length - 1; i > 0; i--) {
@@ -574,9 +643,12 @@ var CIRCLED = ["①", "②", "③", "④", "⑤"];
 
 function showQuestion() {
   var q = ALL[current];
-  document.getElementById("prog-num").textContent = (current + 1) + " / " + ALL.length;
-  document.getElementById("prog-pct").textContent = Math.round(current / ALL.length * 100) + "%";
-  document.getElementById("bar-fill").style.width = (current / ALL.length * 100) + "%";
+  var si = secIndex(current);
+  var sec = SECTIONS[si];
+  document.getElementById("prog-num").textContent =
+    sec.name + "  ·  " + (current - sec.start + 1) + " / " + (sec.end - sec.start);
+  document.getElementById("prog-pct").textContent = "전체 " + Math.round(current / ALL.length * 100) + "%";
+  document.getElementById("bar-fill").style.width = ((current - sec.start) / (sec.end - sec.start) * 100) + "%";
   document.getElementById("srctag").textContent = q.src;
   document.getElementById("tipbox").innerHTML = '<span class="tip-label">💡 개념 먼저 읽어보기</span>' + (TIPS[q.src] || "");
   document.getElementById("qtext").innerHTML = "Q" + (current + 1) + ". " + q.q;
@@ -590,6 +662,7 @@ function showQuestion() {
     b.addEventListener("click", function () { pick(c); });
     box.appendChild(b);
   });
+  lastTick = Date.now();
   window.scrollTo(0, 0);
 }
 
@@ -604,62 +677,122 @@ var locked = false;
 function pick(choice) {
   if (locked) return; locked = true;
   var q = ALL[current];
+  var si = secIndex(current);
   var ok = choice === q.answer;
-  if (ok) correctCount++;
-  else wrongNumbers.push(current + 1);
   answersLog.push({ no: current + 1, ok: ok, chosen: choice, answer: q.answer });
+  elapsed[si] += Math.min(120, Math.round((Date.now() - lastTick) / 1000));
+  current++;
+  saveState();
   setTimeout(function () {
     locked = false;
-    current++;
-    if (current < ALL.length) showQuestion();
-    else showResult();
+    if (current === SECTIONS[si].end) showSectionResult(si);
+    else showQuestion();
   }, 250);
 }
 
-function showResult() {
-  document.getElementById("quiz-card").classList.add("hidden");
-  document.getElementById("result-card").classList.remove("hidden");
-  document.getElementById("score-line").textContent = correctCount + " / " + ALL.length;
-  document.getElementById("wrong-line").textContent =
-    wrongNumbers.length ? "틀린 문항: " + wrongNumbers.join(", ") : "전부 다 맞았어요! 최고예요! 🏆";
+/* ══════ 영역 결과 ══════ */
+function secStats(si) {
+  var sec = SECTIONS[si];
+  var slice = answersLog.slice(sec.start, sec.end);
+  var score = slice.filter(function (l) { return l.ok; }).length;
+  var wrong = slice.filter(function (l) { return !l.ok; }).map(function (l) { return l.no; });
+  return { slice: slice, score: score, total: sec.end - sec.start, wrong: wrong };
+}
 
-  var expBox = document.getElementById("explanations");
-  ALL.forEach(function (q, i) {
-    var log = answersLog[i];
+function sectionMsg(si) {
+  var st = secStats(si);
+  return "[영핏 오답 클리닉 " + (si + 1) + "/3 결과]\n학생: " + studentName +
+         "\n영역: " + SECTIONS[si].name +
+         "\n점수: " + st.score + "/" + st.total +
+         "\n풀이 시간: " + Math.max(1, Math.round(elapsed[si] / 60)) + "분" +
+         "\n틀린 문항: " + (st.wrong.length ? st.wrong.join(", ") : "없음") +
+         "\n- 영핏 지나티처";
+}
+
+function totalMsg() {
+  var parts = [0, 1, 2].map(function (si) {
+    var st = secStats(si);
+    return (si + 1) + "영역 " + st.score + "/" + st.total;
+  });
+  var totalScore = answersLog.filter(function (l) { return l.ok; }).length;
+  var allWrong = answersLog.filter(function (l) { return !l.ok; }).map(function (l) { return l.no; });
+  return "[영핏 오답 클리닉 최종 결과]\n학생: " + studentName +
+         "\n퀴즈: 수량 표현 오답 클리닉 (92문항)" +
+         "\n" + parts.join(" / ") +
+         "\n총점: " + totalScore + "/" + ALL.length +
+         "\n틀린 문항: " + (allWrong.length ? allWrong.join(", ") : "없음") +
+         "\n- 영핏 지나티처";
+}
+
+function copyText(btn, text, doneLabel) {
+  navigator.clipboard.writeText(text).then(function () {
+    btn.textContent = doneLabel;
+  }).catch(function () {
+    prompt("아래 내용을 길게 눌러 복사하세요", text);
+  });
+}
+
+function showSectionResult(si) {
+  var st = secStats(si);
+  var isLast = si === SECTIONS.length - 1;
+  document.getElementById("sec-result-title").textContent =
+    isLast ? "모든 영역 완료! 정말 수고했어요 🎉" : (si + 1) + "영역 완료! 잘했어요 👏";
+  document.getElementById("sec-score").textContent = st.score + " / " + st.total;
+  document.getElementById("sec-wrong").textContent =
+    st.wrong.length ? "틀린 문항: " + st.wrong.join(", ") : "이 영역 전부 정답! 최고예요! 🏆";
+
+  var copyBtn = document.getElementById("sec-copy-btn");
+  copyBtn.textContent = (si + 1) + "영역 결과 복사 (카톡용)";
+  copyBtn.onclick = function () { copyText(copyBtn, sectionMsg(si), "복사 완료! 카톡에 붙여넣기 하세요 ✓"); };
+
+  var nextBtn = document.getElementById("next-sec-btn");
+  if (isLast) {
+    nextBtn.classList.add("hidden");
+    var totalScore = answersLog.filter(function (l) { return l.ok; }).length;
+    document.getElementById("total-block").classList.remove("hidden");
+    document.getElementById("total-score").textContent = totalScore + " / " + ALL.length;
+    document.getElementById("total-detail").textContent =
+      [0, 1, 2].map(function (s) { var t = secStats(s); return (s + 1) + "영역 " + t.score + "/" + t.total; }).join("  ·  ");
+    var totalBtn = document.getElementById("total-copy-btn");
+    totalBtn.onclick = function () { copyText(totalBtn, totalMsg(), "복사 완료! 카톡에 붙여넣기 하세요 ✓"); };
+  } else {
+    nextBtn.classList.remove("hidden");
+    document.getElementById("total-block").classList.add("hidden");
+    nextBtn.textContent = "쉬었다가 " + (si + 2) + "영역 시작하기 →";
+    nextBtn.onclick = function () {
+      show("quiz-card");
+      showQuestion();
+    };
+  }
+
+  var expBox = document.getElementById("sec-explanations");
+  expBox.innerHTML = "";
+  st.slice.forEach(function (log) {
+    var q = ALL[log.no - 1];
     var d = document.createElement("div");
     d.className = "exp" + (log.ok ? "" : " wrong");
-    d.innerHTML = '<div class="exp-head"><b>Q' + (i + 1) + " (" + q.src + ") " +
+    d.innerHTML = '<div class="exp-head"><b>Q' + log.no + " (" + q.src + ") " +
       (log.ok ? "정답! ✓" : "오답 (내 답: " + log.chosen + " → 정답: " + q.answer + ")") +
       "</b></div>" + q.exp;
     expBox.appendChild(d);
   });
 
-  engfitSubmitWithStatus({
-    quizId: "clinic-leeseoyeon-0718",
-    quizTitle: "이서연 수량 표현 오답 클리닉 (92문항)",
-    student: studentName,
-    score: correctCount,
-    total: ALL.length,
-    wrong: wrongNumbers,
-    durationSec: Math.round((Date.now() - startTime) / 1000),
-    detail: answersLog
-  });
-  window.scrollTo(0, 0);
+  if (!sent[si]) {
+    sent[si] = true;
+    saveState();
+    engfitSubmit({
+      quizId: "clinic-leeseoyeon-0718-p" + (si + 1),
+      quizTitle: "이서연 수량 표현 오답 클리닉 " + (si + 1) + "영역 (" + SECTIONS[si].name + ")",
+      student: studentName,
+      score: st.score,
+      total: st.total,
+      wrong: st.wrong,
+      durationSec: elapsed[si],
+      detail: st.slice
+    });
+  }
+  show("sec-result-card");
 }
-
-document.getElementById("kakao-btn").addEventListener("click", function () {
-  var msg = "[영핏 오답 클리닉 결과]\n학생: " + studentName +
-            "\n퀴즈: 수량 표현 오답 클리닉 (92문항)" +
-            "\n점수: " + correctCount + "/" + ALL.length +
-            "\n풀이 시간: " + Math.round((Date.now() - startTime) / 60000) + "분" +
-            "\n틀린 문항: " + (wrongNumbers.length ? wrongNumbers.join(", ") : "없음") +
-            "\n- 영핏 지나티처";
-  navigator.clipboard.writeText(msg).then(function () {
-    document.getElementById("kakao-btn").textContent = "복사 완료! 카톡에 붙여넣기 하세요 ✓";
-  }).catch(function () {
-    prompt("아래 내용을 길게 눌러 복사하세요", msg);
-  });
-});
 </script>
 </body>
 </html>
